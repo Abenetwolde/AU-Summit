@@ -89,6 +89,50 @@ const getCategoryIcon = (categoryName: string) => {
     return FileText;
 };
 
+const getApprovalStartTime = (approval: any, approvals: any[], applicationCreatedAt?: string): number | null => {
+    const step = approval.workflowStep || approval.approvalWorkflowStep;
+    const dependencies: number[] = Array.isArray(step?.dependsOn) ? step.dependsOn : [];
+    const applicationStart = approval.createdAt
+        ? new Date(approval.createdAt).getTime()
+        : applicationCreatedAt
+            ? new Date(applicationCreatedAt).getTime()
+            : NaN;
+
+    if (dependencies.length === 0 || step?.dependencyType === 'NONE') {
+        return Number.isNaN(applicationStart) ? null : applicationStart;
+    }
+
+    const activeDependencies = approvals.filter((candidate: any) => dependencies.includes(candidate.workflowStepId));
+    if (activeDependencies.length === 0) {
+        return Number.isNaN(applicationStart) ? null : applicationStart;
+    }
+    if (activeDependencies.some((candidate: any) => candidate.status === 'REJECTED')) {
+        return null;
+    }
+
+    const resolvedDependencies = activeDependencies.filter((candidate: any) =>
+        candidate.status === 'APPROVED' || candidate.status === 'NOT_APPLICABLE'
+    );
+    const decisionTimes = resolvedDependencies.map((dependency: any) =>
+        new Date(dependency.verifiedAt || dependency.updatedAt || '').getTime()
+    );
+    if (decisionTimes.length === 0 || decisionTimes.some(Number.isNaN)) return null;
+
+    if (step.dependencyType === 'ANY') return Math.min(...decisionTimes);
+    if (decisionTimes.length !== activeDependencies.length) return null;
+    return Math.max(...decisionTimes);
+};
+
+const formatElapsedTime = (startTime: number, endTime: number): string => {
+    const totalMinutes = Math.max(0, Math.floor((endTime - startTime) / 60000));
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+    if (days > 0) return `${days}d ${hours}h ${minutes}m`;
+    if (hours > 0) return `${hours}h ${minutes}m`;
+    return minutes > 0 ? `${minutes}m` : 'Less than 1m';
+};
+
 export function JournalistProfile() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
@@ -174,9 +218,18 @@ export function JournalistProfile() {
     const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType | null>(null);
     const [showEquipmentDialog, setShowEquipmentDialog] = useState(false);
     const [showHistoryDialog, setShowHistoryDialog] = useState(false);
+    const [historyClock, setHistoryClock] = useState(() => Date.now());
     const [equipmentStatus, setEquipmentStatus] = useState<EquipmentStatus>(EquipmentStatus.PENDING);
     const [rejectionReason, setRejectionReason] = useState('');
     const [equipmentNotes, setEquipmentNotes] = useState('');
+
+    useEffect(() => {
+        if (!showHistoryDialog) return;
+
+        setHistoryClock(Date.now());
+        const interval = window.setInterval(() => setHistoryClock(Date.now()), 60000);
+        return () => window.clearInterval(interval);
+    }, [showHistoryDialog]);
 
     // Equipment pagination & filter state
     const [eqFilter, setEqFilter] = useState<string>('PENDING');
@@ -2382,6 +2435,11 @@ export function JournalistProfile() {
 
                                         const verifier = appr.verifier;
                                         const orgName = verifier?.organization?.name || step?.requiredRole || 'Stakeholder Organization';
+                                        const approvalStartTime = getApprovalStartTime(appr, approvals, application?.createdAt);
+                                        const decisionTime = timestamp ? new Date(timestamp).getTime() : NaN;
+                                        const elapsedTime = approvalStartTime !== null && !Number.isNaN(decisionTime)
+                                            ? formatElapsedTime(approvalStartTime, decisionTime)
+                                            : null;
 
                                         return (
                                             <div key={appr.id || idx} className="relative pl-6">
@@ -2405,6 +2463,10 @@ export function JournalistProfile() {
                                                             <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
                                                                 <Clock className="h-3 w-3 text-gray-400" />
                                                                 {timestamp ? new Date(timestamp).toLocaleString() : 'N/A'}
+                                                            </p>
+                                                            <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                                                                <Clock className="h-3 w-3 text-gray-400" />
+                                                                {isApproved ? 'Time to approve' : 'Time to decision'}: {elapsedTime || 'Unavailable'}
                                                             </p>
                                                         </div>
                                                         <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1.5 ${
@@ -2506,6 +2568,14 @@ export function JournalistProfile() {
                                         const isRejected = appr.status === 'REJECTED';
                                         const orgName = appr.verifier?.organization?.name || step?.requiredRole || step?.name || 'Stakeholder';
                                         const verifierName = appr.verifier?.fullName;
+                                        const approvalStartTime = getApprovalStartTime(appr, approvals, application?.createdAt);
+                                        const isConcluded = ['APPROVED', 'NOT_APPLICABLE', 'REJECTED', 'EXITED'].includes(appr.status);
+                                        const elapsedEndTime = isConcluded
+                                            ? new Date(appr.verifiedAt || appr.updatedAt || '').getTime()
+                                            : historyClock;
+                                        const elapsedTime = approvalStartTime !== null && !Number.isNaN(elapsedEndTime)
+                                            ? formatElapsedTime(approvalStartTime, elapsedEndTime)
+                                            : null;
 
                                         return (
                                             <div key={appr.id} className="bg-white border border-slate-200 rounded-lg p-3 shadow-xs flex items-center justify-between">
@@ -2515,6 +2585,11 @@ export function JournalistProfile() {
                                                         <Building className="h-3 w-3 text-gray-400" />
                                                         <span className="font-semibold text-gray-700">{orgName}</span>
                                                         {verifierName && <span>• {verifierName}</span>}
+                                                    </p>
+                                                    <p className="text-[11px] text-gray-500 mt-1">
+                                                        {elapsedTime
+                                                            ? `${isConcluded ? (isRejected ? 'Time to decision' : 'Time to approve') : 'Time elapsed'}: ${elapsedTime}`
+                                                            : 'Waiting for dependencies to be approved'}
                                                     </p>
                                                 </div>
                                                 <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 uppercase tracking-wider ${
