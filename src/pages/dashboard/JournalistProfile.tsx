@@ -91,7 +91,9 @@ const getCategoryIcon = (categoryName: string) => {
 
 const getApprovalStartTime = (approval: any, approvals: any[], applicationCreatedAt?: string): number | null => {
     const step = approval.workflowStep || approval.approvalWorkflowStep;
-    const dependencies: number[] = Array.isArray(step?.dependsOn) ? step.dependsOn : [];
+    if (!step || !Array.isArray(step.dependsOn) || !step.dependencyType) return null;
+
+    const dependencies: number[] = step.dependsOn;
     const applicationStart = approval.createdAt
         ? new Date(approval.createdAt).getTime()
         : applicationCreatedAt
@@ -103,9 +105,7 @@ const getApprovalStartTime = (approval: any, approvals: any[], applicationCreate
     }
 
     const activeDependencies = approvals.filter((candidate: any) => dependencies.includes(candidate.workflowStepId));
-    if (activeDependencies.length === 0) {
-        return Number.isNaN(applicationStart) ? null : applicationStart;
-    }
+    if (activeDependencies.length === 0) return null;
     if (activeDependencies.some((candidate: any) => candidate.status === 'REJECTED')) {
         return null;
     }
