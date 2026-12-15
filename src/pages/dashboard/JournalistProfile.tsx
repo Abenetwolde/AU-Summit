@@ -218,18 +218,9 @@ export function JournalistProfile() {
     const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType | null>(null);
     const [showEquipmentDialog, setShowEquipmentDialog] = useState(false);
     const [showHistoryDialog, setShowHistoryDialog] = useState(false);
-    const [historyClock, setHistoryClock] = useState(() => Date.now());
     const [equipmentStatus, setEquipmentStatus] = useState<EquipmentStatus>(EquipmentStatus.PENDING);
     const [rejectionReason, setRejectionReason] = useState('');
     const [equipmentNotes, setEquipmentNotes] = useState('');
-
-    useEffect(() => {
-        if (!showHistoryDialog) return;
-
-        setHistoryClock(Date.now());
-        const interval = window.setInterval(() => setHistoryClock(Date.now()), 60000);
-        return () => window.clearInterval(interval);
-    }, [showHistoryDialog]);
 
     // Equipment pagination & filter state
     const [eqFilter, setEqFilter] = useState<string>('PENDING');
@@ -2437,7 +2428,7 @@ export function JournalistProfile() {
                                         const orgName = verifier?.organization?.name || step?.requiredRole || 'Stakeholder Organization';
                                         const approvalStartTime = getApprovalStartTime(appr, approvals, application?.createdAt);
                                         const decisionTime = timestamp ? new Date(timestamp).getTime() : NaN;
-                                        const elapsedTime = approvalStartTime !== null && !Number.isNaN(decisionTime)
+                                        const elapsedTime = isApproved && approvalStartTime !== null && !Number.isNaN(decisionTime)
                                             ? formatElapsedTime(approvalStartTime, decisionTime)
                                             : null;
 
@@ -2464,10 +2455,12 @@ export function JournalistProfile() {
                                                                 <Clock className="h-3 w-3 text-gray-400" />
                                                                 {timestamp ? new Date(timestamp).toLocaleString() : 'N/A'}
                                                             </p>
-                                                            <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                                                                <Clock className="h-3 w-3 text-gray-400" />
-                                                                {isApproved ? 'Time to approve' : 'Time to decision'}: {elapsedTime || 'Unavailable'}
-                                                            </p>
+                                                            {elapsedTime && (
+                                                                <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                                                                    <Clock className="h-3 w-3 text-gray-400" />
+                                                                    Time to approve: {elapsedTime}
+                                                                </p>
+                                                            )}
                                                         </div>
                                                         <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1.5 ${
                                                             isApproved ? 'bg-green-100 text-green-700 border border-green-200' :
@@ -2569,12 +2562,9 @@ export function JournalistProfile() {
                                         const orgName = appr.verifier?.organization?.name || step?.requiredRole || step?.name || 'Stakeholder';
                                         const verifierName = appr.verifier?.fullName;
                                         const approvalStartTime = getApprovalStartTime(appr, approvals, application?.createdAt);
-                                        const isConcluded = ['APPROVED', 'NOT_APPLICABLE', 'REJECTED', 'EXITED'].includes(appr.status);
-                                        const elapsedEndTime = isConcluded
-                                            ? new Date(appr.verifiedAt || appr.updatedAt || '').getTime()
-                                            : historyClock;
-                                        const elapsedTime = approvalStartTime !== null && !Number.isNaN(elapsedEndTime)
-                                            ? formatElapsedTime(approvalStartTime, elapsedEndTime)
+                                        const approvalTime = new Date(appr.verifiedAt || appr.updatedAt || '').getTime();
+                                        const elapsedTime = isApproved && approvalStartTime !== null && !Number.isNaN(approvalTime)
+                                            ? formatElapsedTime(approvalStartTime, approvalTime)
                                             : null;
 
                                         return (
@@ -2588,8 +2578,12 @@ export function JournalistProfile() {
                                                     </p>
                                                     <p className="text-[11px] text-gray-500 mt-1">
                                                         {elapsedTime
-                                                            ? `${isConcluded ? (isRejected ? 'Time to decision' : 'Time to approve') : 'Time elapsed'}: ${elapsedTime}`
-                                                            : 'Waiting for dependencies to be approved'}
+                                                            ? `Time to approve: ${elapsedTime}`
+                                                            : isRejected
+                                                                ? 'Not approved'
+                                                                : approvalStartTime !== null
+                                                                    ? 'Awaiting approval'
+                                                                    : 'Waiting for parent approval'}
                                                     </p>
                                                 </div>
                                                 <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 uppercase tracking-wider ${
