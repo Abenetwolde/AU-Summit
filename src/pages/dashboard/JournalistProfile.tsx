@@ -2441,7 +2441,7 @@ export function JournalistProfile() {
 
                                                 <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4 hover:border-blue-200 transition-colors">
                                                     {/* Header */}
-                                                    <div className="flex flex-wrap justify-between items-start gap-2 border-b border-gray-100 pb-3">
+                                                    <div className="flex flex-wrap justify-between items-start gap-3 border-b border-gray-100 pb-3">
                                                         <div>
                                                             <div className="flex items-center gap-2">
                                                                 <h4 className="font-bold text-gray-900 text-base">{stepName}</h4>
@@ -2455,21 +2455,31 @@ export function JournalistProfile() {
                                                                 <Clock className="h-3 w-3 text-gray-400" />
                                                                 {timestamp ? new Date(timestamp).toLocaleString() : 'N/A'}
                                                             </p>
-                                                            {elapsedTime && (
-                                                                <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                                                                    <Clock className="h-3 w-3 text-gray-400" />
-                                                                    Time to approve: {elapsedTime}
-                                                                </p>
-                                                            )}
                                                         </div>
-                                                        <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1.5 ${
-                                                            isApproved ? 'bg-green-100 text-green-700 border border-green-200' :
-                                                            isRejected ? 'bg-red-100 text-red-700 border border-red-200' :
-                                                            'bg-gray-200 text-gray-700'
-                                                        }`}>
-                                                            {isApproved ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-                                                            {appr.status}
-                                                        </span>
+                                                        <div className="flex flex-wrap items-center justify-end gap-2">
+                                                            {elapsedTime && (
+                                                                <div
+                                                                    className="inline-flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-1.5"
+                                                                    title="Time from this step becoming actionable to approval"
+                                                                >
+                                                                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-blue-600 shadow-sm">
+                                                                        <Clock className="h-4 w-4" />
+                                                                    </span>
+                                                                    <span className="text-left leading-tight">
+                                                                        <span className="block text-[9px] font-bold uppercase tracking-wider text-blue-500">Approval time</span>
+                                                                        <span className="block text-xs font-bold tabular-nums text-blue-900">{elapsedTime}</span>
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                            <span className={`text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider flex items-center gap-1.5 ${
+                                                                isApproved ? 'bg-green-100 text-green-700 border border-green-200' :
+                                                                isRejected ? 'bg-red-100 text-red-700 border border-red-200' :
+                                                                'bg-gray-200 text-gray-700'
+                                                            }`}>
+                                                                {isApproved ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+                                                                {appr.status}
+                                                            </span>
+                                                        </div>
                                                     </div>
 
                                                     {/* Stakeholder Comment Box */}
@@ -2568,7 +2578,7 @@ export function JournalistProfile() {
                                             : null;
 
                                         return (
-                                            <div key={appr.id} className="bg-white border border-slate-200 rounded-lg p-3 shadow-xs flex items-center justify-between">
+                                            <div key={appr.id} className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center justify-between gap-3 hover:border-slate-300 transition-colors">
                                                 <div className="min-w-0 flex-1 pr-2">
                                                     <p className="text-sm font-bold text-gray-900 truncate">{step?.name || 'Approval Step'}</p>
                                                     <p className="text-xs text-gray-500 truncate flex items-center gap-1 mt-0.5">
@@ -2576,17 +2586,29 @@ export function JournalistProfile() {
                                                         <span className="font-semibold text-gray-700">{orgName}</span>
                                                         {verifierName && <span>• {verifierName}</span>}
                                                     </p>
-                                                    <p className="text-[11px] text-gray-500 mt-1">
-                                                        {elapsedTime
-                                                            ? `Time to approve: ${elapsedTime}`
-                                                            : isRejected
+                                                    {elapsedTime ? (
+                                                        <div
+                                                            className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-blue-800"
+                                                            title="Time from this step becoming actionable to approval"
+                                                        >
+                                                            <Clock className="h-3.5 w-3.5 text-blue-600" />
+                                                            <span className="text-[10px] font-semibold text-blue-600">Approved in</span>
+                                                            <span className="text-xs font-bold tabular-nums">{elapsedTime}</span>
+                                                        </div>
+                                                    ) : (
+                                                        <p className={`mt-2 inline-flex items-center gap-1.5 text-[11px] ${
+                                                            isRejected ? 'text-red-600' : 'text-slate-500'
+                                                        }`}>
+                                                            {!isRejected && <Clock className="h-3 w-3" />}
+                                                            {isRejected
                                                                 ? 'Not approved'
                                                                 : approvalStartTime !== null
                                                                     ? 'Awaiting approval'
                                                                     : 'Waiting for parent approval'}
-                                                    </p>
+                                                        </p>
+                                                    )}
                                                 </div>
-                                                <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 uppercase tracking-wider ${
+                                                <span className={`shrink-0 text-[11px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 uppercase tracking-wider ${
                                                     isApproved ? 'bg-green-100 text-green-700 border border-green-200' :
                                                     isRejected ? 'bg-red-100 text-red-700 border border-red-200' :
                                                     'bg-amber-50 text-amber-700 border border-amber-200'
