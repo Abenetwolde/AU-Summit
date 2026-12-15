@@ -1023,8 +1023,9 @@ export interface OfficerPerformanceResponse {
 
 export interface SuperAdminPerformance {
     stakeholder: string;
-    averageProcessingTimeMinutes: number;
-    trend: { date: string; value: number }[];
+    workflowType: 'ENTRY' | 'EXIT';
+    sampleCount: number;
+    averageProcessingTimeMinutes: number | null;
 }
 
 export interface SuperAdminOverviewResponse {

@@ -188,7 +188,6 @@ export default function SuperAdminDashboard() {
   });
   const { data: registrationStats } = useGetRegistrationStatsQuery();
 
-  const [selectedStakeholder, setSelectedStakeholder] = useState<string>("");
   const [appTrendRange, setAppTrendRange] = useState<'thisMonth' | 'lastMonth'>('thisMonth');
   const [isExportingPDF, setIsExportingPDF] = useState(false);
 
@@ -389,12 +388,6 @@ export default function SuperAdminDashboard() {
     return stakeholderPieData.reduce((acc, curr) => acc + curr.value, 0);
   }, [stakeholderPieData]);
 
-  useEffect(() => {
-    if (performanceData.length > 0 && !selectedStakeholder) {
-      setSelectedStakeholder(performanceData[0].stakeholder);
-    }
-  }, [performanceData, selectedStakeholder]);
-
   // Utility to filter data for a specific month or all
   const filterByMonthRange = (data: any[], range: 'thisMonth' | 'lastMonth' | 'all') => {
     if (range === 'all') return data || [];
@@ -482,12 +475,14 @@ export default function SuperAdminDashboard() {
     return filterByMonthRange(raw, programTrendRange);
   }, [adminCharts?.formTimeSeries, programTrendRange]);
 
-  // Utility to format minutes
-  const formatMinutes = (minutes: number) => {
-    if (minutes < 60) return `${Math.round(minutes)}m`;
-    const h = Math.floor(minutes / 60);
-    const m = Math.round(minutes % 60);
-    return `${h}h ${m}m`;
+  const formatApprovalDuration = (minutes: number) => {
+    const totalMinutes = Math.round(minutes);
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const remainingMinutes = totalMinutes % 60;
+    if (days > 0) return `${days}d ${hours}h ${remainingMinutes}m`;
+    if (hours > 0) return `${hours}h ${remainingMinutes}m`;
+    return `${remainingMinutes}m`;
   };
 
   // Additional System Data
@@ -565,19 +560,14 @@ export default function SuperAdminDashboard() {
 
 
 
-  const selectedPerformance = performanceData.find(
-    p => p.stakeholder === selectedStakeholder
-  );
-
-  const thisMonthData = filterByMonthRange(
-    selectedPerformance?.trend || [],
-    'thisMonth'
-  );
-
-  const thisMonthAverage = thisMonthData.length
-    ? thisMonthData.reduce((sum, item) => sum + item.value, 0) /
-    thisMonthData.length
-    : 0;
+  const sortedStakeholderPerformance = performanceData.slice().sort((a, b) => {
+    const aAverage = a.averageProcessingTimeMinutes;
+    const bAverage = b.averageProcessingTimeMinutes;
+    if (aAverage === null && bAverage === null) return a.stakeholder.localeCompare(b.stakeholder);
+    if (aAverage === null) return 1;
+    if (bAverage === null) return -1;
+    return bAverage - aAverage || a.stakeholder.localeCompare(b.stakeholder);
+  });
 
   // Custom Chart Tooltip
   const CustomTooltip = ({ active, payload, label }: any) => {
@@ -1367,53 +1357,75 @@ export default function SuperAdminDashboard() {
               </CardContent>
             </Card>
 
-            {/* Stakeholder Performance */}
+            {/* Stakeholder approval-time comparison */}
             <Card id="chart-stakeholder-performance" className="border-0 shadow-sm bg-white overflow-hidden h-full">
-              <CardHeader className="pb-3 border-b border-slate-50 flex flex-row items-center justify-between flex-wrap gap-3">
+              <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-start justify-between gap-3">
                 <div>
-                  <CardTitle>Stakeholder Performance</CardTitle>
-                  <p className="text-xs text-slate-400 mt-1">Avg Processing Time Trend (Current Month)</p>
+                  <CardTitle>Average Approval Time by Stakeholder</CardTitle>
+                  <p className="text-xs text-slate-500 mt-1">
+                    From workflow readiness to approval · approved decisions only · longest waits first
+                  </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-2xl font-bold text-slate-900 leading-none">{formatMinutes(thisMonthAverage)}</p>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">Avg Process Time</p>
-                </div>
-                <div className="relative group">
-                  <select
-                    value={selectedStakeholder}
-                    onChange={(e) => setSelectedStakeholder(e.target.value)}
-                    className="appearance-none border border-slate-200 rounded-lg px-3 py-1.5 pr-8 text-xs bg-white outline-none font-medium hover:border-blue-400 transition-colors cursor-pointer"
-                  >
-                    {performanceData.map((p, i) => (
-                      <option key={i} value={p.stakeholder}>{p.stakeholder}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400 pointer-events-none" />
-                </div>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  All time
+                </span>
               </CardHeader>
-              <CardContent className="p-4 sm:p-6">
-                <div className="h-[200px] sm:h-[240px]">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={300}>
-                    <AreaChart
-                      data={filterByMonthRange(performanceData.find(p => p.stakeholder === selectedStakeholder)?.trend || [], 'thisMonth')}
-                      margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 600, fill: '#94a3b8' }}
-                        tickFormatter={v => new Date(v).toLocaleDateString('en-US', { day: 'numeric' })} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 600, fill: '#94a3b8' }} tickFormatter={v => formatMinutes(v)} />
-                      <Tooltip contentStyle={{ backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: '12px', border: 'none', boxShadow: '0 4px 16px rgba(0,0,0,0.12)' }}
-                        formatter={(v: number | undefined) => [formatMinutes(v || 0), 'Avg Process Time']} />
-                      <Area type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={3} fill="url(#colorValue)" dot={{ r: 4, fill: '#3b82f6', stroke: '#fff', strokeWidth: 2 }} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
+              <CardContent className="p-0">
+                {sortedStakeholderPerformance.length === 0 ? (
+                  <div className="px-6 py-10 text-center text-sm text-slate-500">
+                    No stakeholder approval data is available for this form.
+                  </div>
+                ) : (
+                  <div className="max-h-[340px] overflow-auto">
+                    <table className="w-full min-w-[510px] text-left text-xs">
+                      <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="px-4 py-3 font-bold">Stakeholder</th>
+                          <th className="px-3 py-3 font-bold">Workflow</th>
+                          <th className="px-3 py-3 text-right font-bold">Avg. approval time</th>
+                          <th className="px-4 py-3 text-right font-bold">Approvals</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {sortedStakeholderPerformance.map((item) => (
+                          <tr key={`${item.workflowType}-${item.stakeholder}`} className="transition-colors hover:bg-slate-50/80">
+                            <td className="px-4 py-3">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                                  <Building2 className="h-4 w-4" />
+                                </span>
+                                <span className="truncate font-semibold text-slate-800" title={item.stakeholder}>
+                                  {item.stakeholder}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-3">
+                              <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${
+                                item.workflowType === 'EXIT'
+                                  ? 'bg-violet-50 text-violet-700'
+                                  : 'bg-emerald-50 text-emerald-700'
+                              }`}>
+                                {item.workflowType}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-right">
+                              {item.averageProcessingTimeMinutes === null ? (
+                                <span className="text-slate-400">No approvals yet</span>
+                              ) : (
+                                <span className="inline-flex rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1.5 font-bold tabular-nums text-blue-800">
+                                  {formatApprovalDuration(item.averageProcessingTimeMinutes)}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-600">
+                              {item.sampleCount}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
