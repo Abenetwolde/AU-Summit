@@ -282,9 +282,12 @@ export function EntryWorkflowDashboard() {
                             <div className="relative group">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
                                 <Input
-                                    placeholder="Search by name, email..."
+                                    placeholder="Search applicants or crew by name, email, or passport number..."
                                     value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
+                                    onChange={(e) => {
+                                        setSearch(e.target.value);
+                                        setPage(1);
+                                    }}
                                     className="pl-9 bg-slate-50 border-slate-200 focus:bg-white transition-all text-sm h-10"
                                 />
                             </div>
