@@ -289,7 +289,7 @@ export function AccreditedJournalists() {
                             <div className="relative">
                                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <input
-                                    placeholder="Search by Name, Passport Number......"
+                                    placeholder="Search applicant or crew by name, email, or passport..."
                                     className="w-full pl-9 pr-4 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                                     value={searchTerm}
                                     onChange={(e) => {

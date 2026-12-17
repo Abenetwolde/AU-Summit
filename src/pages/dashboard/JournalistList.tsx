@@ -139,8 +139,15 @@ export function JournalistList() {
         const country = app.formData?.country || app.formData?.nationality || '';
         const countryNameVal = countryName(country);
 
-        const matchesSearch = fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            passport.toLowerCase().includes(searchTerm.toLowerCase());
+        const normalizedSearch = searchTerm.trim().toLowerCase();
+        const matchesCrew = app.members?.some((member: any) =>
+            [member.fullName, member.email, member.passportNumber]
+                .some((value: string | undefined) => value?.toLowerCase().includes(normalizedSearch))
+        ) || false;
+        const matchesSearch = !normalizedSearch ||
+            fullName.toLowerCase().includes(normalizedSearch) ||
+            passport.toLowerCase().includes(normalizedSearch) ||
+            matchesCrew;
 
         // Check if selectedCountry matches either the code or the resolved name
         // (Only needed if we are not filtering on the API side, but kept for consistency)
@@ -287,10 +294,13 @@ export function JournalistList() {
                                 <div className="relative">
                                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                                     <input
-                                        placeholder="Search by Name, Passport Number...."
+                                        placeholder="Search applicant or crew by name, email, or passport..."
                                         className="w-full pl-9 pr-4 h-11 rounded-md border border-gray-200 bg-gray-50 text-sm focus:outline-none"
                                         value={searchTerm}
-                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        onChange={(e) => {
+                                            setSearchTerm(e.target.value);
+                                            setPage(1);
+                                        }}
                                     />
                                 </div>
                             </div>

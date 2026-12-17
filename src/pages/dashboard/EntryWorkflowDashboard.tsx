@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +19,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Search, Eye, CheckCircle, XCircle, Clock, ArrowLeft, LogOut, Download, FileText, Calendar, Filter, RotateCcw, Globe, X } from 'lucide-react';
+import { Loader2, Search, Eye, CheckCircle, XCircle, Clock, ArrowLeft, LogOut, Download, FileText, Calendar, Filter, RotateCcw, Globe, X, ChevronDown, ChevronRight, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useGetEntryWorkflowApplicationsQuery } from '@/store/services/api';
@@ -45,6 +45,7 @@ export function EntryWorkflowDashboard() {
         end: ''
     });
     const [exportType, setExportType] = useState<'csv' | 'pdf' | null>(null);
+    const [expandedApplications, setExpandedApplications] = useState<Set<number>>(() => new Set());
     const limit = 10;
     const isExporting = exportType !== null;
 
@@ -198,6 +199,18 @@ export function EntryWorkflowDashboard() {
 
     const handleViewDetails = (app: any) => {
         navigate(`/dashboard/journalists/${app.id}`, { state: { application: app, phase: 'entry' } });
+    };
+
+    const toggleCrewMembers = (applicationId: number) => {
+        setExpandedApplications(current => {
+            const next = new Set(current);
+            if (next.has(applicationId)) {
+                next.delete(applicationId);
+            } else {
+                next.add(applicationId);
+            }
+            return next;
+        });
     };
 
     const handleExport = (type: 'csv' | 'pdf') => {
@@ -495,14 +508,16 @@ export function EntryWorkflowDashboard() {
                                             relevantApproval?.isResubmitted ||
                                             (user?.role === 'SUPER_ADMIN' && app.approvals?.some((a: any) => a.isResubmitted))
                                         );
+                                        const crewMembers = Array.isArray(app.members) ? app.members : [];
+                                        const isCrewExpanded = expandedApplications.has(app.id);
 
                                         return (
-                                            <TableRow 
-                                                key={app.id} 
+                                            <Fragment key={app.id}>
+                                            <TableRow
                                                 className={cn(
                                                     "transition-colors",
-                                                    isResubmitted 
-                                                        ? "bg-amber-50/40 hover:bg-amber-100/50 border-l-4 border-l-amber-500" 
+                                                    isResubmitted
+                                                        ? "bg-amber-50/40 hover:bg-amber-100/50 border-l-4 border-l-amber-500"
                                                         : "hover:bg-blue-50/50"
                                                 )}
                                             >
@@ -513,6 +528,21 @@ export function EntryWorkflowDashboard() {
                                                             <Badge className="bg-amber-500 hover:bg-amber-600 text-white text-[9px] font-extrabold uppercase px-1.5 py-0 h-4 shadow-2xs">
                                                                 Resubmitted
                                                             </Badge>
+                                                        )}
+                                                        {crewMembers.length > 0 && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                aria-expanded={isCrewExpanded}
+                                                                aria-label={`${isCrewExpanded ? 'Hide' : 'Show'} ${crewMembers.length} crew members for application ${app.id}`}
+                                                                onClick={() => toggleCrewMembers(app.id)}
+                                                                className="h-7 gap-1 px-1.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-100"
+                                                            >
+                                                                {isCrewExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                                                                <Users className="h-3.5 w-3.5" />
+                                                                {crewMembers.length} crew
+                                                            </Button>
                                                         )}
                                                     </div>
                                                 </TableCell>
@@ -580,6 +610,52 @@ export function EntryWorkflowDashboard() {
                                                 </Button>
                                             </TableCell>
                                             </TableRow>
+                                            {isCrewExpanded && (
+                                                <TableRow key={`${app.id}-crew`} className="bg-slate-50/80 hover:bg-slate-50">
+                                                    <TableCell colSpan={8} className="p-4">
+                                                        <div className="rounded-lg border border-slate-200 bg-white">
+                                                            <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3">
+                                                                <Users className="h-4 w-4 text-blue-600" />
+                                                                <h3 className="text-sm font-semibold text-slate-800">
+                                                                    Crew members ({crewMembers.length})
+                                                                </h3>
+                                                            </div>
+                                                            <div className="divide-y divide-slate-100">
+                                                                {crewMembers.map((member: any, index: number) => (
+                                                                    <div
+                                                                        key={member.id || `${app.id}-crew-${index}`}
+                                                                        className="grid grid-cols-1 gap-2 px-4 py-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-center"
+                                                                    >
+                                                                        <div>
+                                                                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Name</p>
+                                                                            <p className="text-sm font-medium text-slate-800">{member.fullName || 'N/A'}</p>
+                                                                        </div>
+                                                                        <div>
+                                                                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Role</p>
+                                                                            <p className="text-sm text-slate-700">{member.roleInProduction || 'Crew member'}</p>
+                                                                        </div>
+                                                                        <div>
+                                                                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Email</p>
+                                                                            <p className="break-all text-sm text-slate-700">{member.email || 'N/A'}</p>
+                                                                        </div>
+                                                                        <div>
+                                                                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Passport number</p>
+                                                                            <p className="font-mono text-sm text-slate-700">{member.passportNumber || 'N/A'}</p>
+                                                                        </div>
+                                                                        <div>
+                                                                            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Status</p>
+                                                                            <Badge variant="outline" className="mt-0.5 text-[10px]">
+                                                                                {(member.status || 'PENDING').replace(/_/g, ' ')}
+                                                                            </Badge>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            )}
+                                            </Fragment>
                                         );
                                     })}
                                 </TableBody>
