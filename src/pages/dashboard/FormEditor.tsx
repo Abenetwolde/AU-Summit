@@ -41,7 +41,9 @@ import {
     FolderPlus,
     Pencil,
     Plus,
-    AlertTriangle
+    AlertTriangle,
+    ImagePlus,
+    Star
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -55,7 +57,8 @@ import {
     useGetFormFieldTemplatesQuery,
     useCreateFormMutation,
     useGetFormByIdQuery,
-    useUpdateFormMutation
+    useUpdateFormMutation,
+    FILE_BASE_URL
 } from '@/store/services/api';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Switch } from '@/components/ui/switch';
@@ -210,6 +213,10 @@ export function FormEditor() {
     const [formType, setFormType] = useState("ACCREDITATION");
     const [formStatus, setFormStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("PUBLISHED");
     const [allowMultiMember, setAllowMultiMember] = useState(false);
+    const [isFeatured, setIsFeatured] = useState(false);
+    const [iconFile, setIconFile] = useState<File | null>(null);
+    const [iconUrl, setIconUrl] = useState<string | null>(null);
+    const [iconPreview, setIconPreview] = useState<string | null>(null);
     const [deadline, setDeadline] = useState<string>("");
 
     useEffect(() => {
@@ -219,6 +226,9 @@ export function FormEditor() {
             setFormType(existingForm.type);
             setFormStatus(existingForm.status as any);
             setAllowMultiMember(Boolean(existingForm.allowMultiMember));
+            setIsFeatured(Boolean(existingForm.isFeatured));
+            setIconFile(null);
+            setIconUrl(existingForm.icon || null);
             setDeadline(existingForm.deadline ? new Date(existingForm.deadline).toISOString().slice(0, 16) : "");
 
             const sortedCategories = [...(existingForm.categories || [])].sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
@@ -367,6 +377,17 @@ export function FormEditor() {
             setFields(mappedFields);
         }
     }, [isEditMode, existingForm, templates]);
+
+    useEffect(() => {
+        if (!iconFile) {
+            setIconPreview(iconUrl);
+            return;
+        }
+
+        const previewUrl = URL.createObjectURL(iconFile);
+        setIconPreview(previewUrl);
+        return () => URL.revokeObjectURL(previewUrl);
+    }, [iconFile, iconUrl]);
 
     // CATEGORY HANDLERS
     const handleAddCategory = () => {
@@ -811,17 +832,21 @@ export function FormEditor() {
                 : null
         }));
 
-        const payload = {
-            name: formName,
-            description: formDescription,
-            status: formStatus,
-            type: formType,
-            deadline: deadline ? new Date(deadline).toISOString() : null,
-            allowMultiMember,
-            icon: existingForm?.icon || null,
-            categories: categoriesPayload,
-            fields: uncategorizedFieldsPayload
-        };
+        const payload = new FormData();
+        payload.append('name', formName);
+        payload.append('description', formDescription);
+        payload.append('status', formStatus);
+        payload.append('type', formType);
+        payload.append('deadline', deadline ? new Date(deadline).toISOString() : '');
+        payload.append('allowMultiMember', String(allowMultiMember));
+        payload.append('isFeatured', String(isFeatured));
+        payload.append('categories', JSON.stringify(categoriesPayload));
+        payload.append('fields', JSON.stringify(uncategorizedFieldsPayload));
+        if (iconFile) {
+            payload.append('icon', iconFile);
+        } else if (isEditMode && existingForm?.icon && !iconUrl) {
+            payload.append('icon', '');
+        }
 
         try {
             if (isEditMode) {
@@ -841,6 +866,9 @@ export function FormEditor() {
 
     const isSaving = isCreating || isUpdating;
     const uncategorizedFields = fields.filter(f => !f.categoryName || !categories.some(c => c.name === f.categoryName));
+    const iconPreviewSrc = iconPreview && (
+        iconPreview.startsWith('http') ? iconPreview : `${FILE_BASE_URL}${iconPreview.startsWith('/') ? '' : '/'}${iconPreview}`
+    );
 
     const renderFieldItem = (field: FormField) => (
         <SortableField key={field.id} id={field.id}>
@@ -1209,6 +1237,69 @@ export function FormEditor() {
                                     onCheckedChange={setAllowMultiMember}
                                     disabled={!canOperate}
                                 />
+                            </div>
+
+                            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+
+                            <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-lg border border-slate-200 shadow-2xs">
+                                <Star className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                                <label
+                                    htmlFor="featured-form-toggle"
+                                    className="text-xs font-semibold text-slate-700 cursor-pointer select-none"
+                                >
+                                    Feature on homepage
+                                </label>
+                                <Switch
+                                    id="featured-form-toggle"
+                                    checked={isFeatured}
+                                    onCheckedChange={setIsFeatured}
+                                    disabled={!canOperate}
+                                />
+                            </div>
+
+                            <div className="flex items-center gap-2 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-2xs">
+                                {iconPreviewSrc ? (
+                                    <img src={iconPreviewSrc} alt="" className="h-7 w-7 rounded object-cover" />
+                                ) : (
+                                    <ImagePlus className="h-4 w-4 text-slate-500" />
+                                )}
+                                <input
+                                    id="featured-form-logo"
+                                    type="file"
+                                    accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                                    className="hidden"
+                                    disabled={!canOperate}
+                                    onChange={(event) => {
+                                        const file = event.target.files?.[0];
+                                        if (file) {
+                                            setIconFile(file);
+                                            setIconUrl(null);
+                                        }
+                                    }}
+                                />
+                                <label
+                                    htmlFor="featured-form-logo"
+                                    className={cn(
+                                        "text-xs font-semibold text-slate-700",
+                                        canOperate ? "cursor-pointer hover:text-emerald-700" : "cursor-not-allowed opacity-50"
+                                    )}
+                                >
+                                    {iconPreviewSrc ? "Change logo" : "Upload logo"}
+                                </label>
+                                {iconPreviewSrc && (
+                                    <button
+                                        type="button"
+                                        aria-label="Remove event logo"
+                                        disabled={!canOperate}
+                                        onClick={() => {
+                                            setIconFile(null);
+                                            setIconUrl(null);
+                                        }}
+                                        className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        <X className="h-3.5 w-3.5" />
+                                    </button>
+                                )}
                             </div>
 
                             <div className="h-4 w-px bg-slate-200 hidden sm:block" />

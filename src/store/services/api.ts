@@ -627,6 +627,7 @@ export interface Form {
     name: string;
     description?: string;
     icon?: string;
+    isFeatured?: boolean;
     type: string;
     status: string;
     deadline?: string | null;
