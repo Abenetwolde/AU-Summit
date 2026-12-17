@@ -627,6 +627,8 @@ export interface Form {
     name: string;
     description?: string;
     icon?: string;
+    brandingImage?: string | null;
+    brandingDescription?: string | null;
     isFeatured?: boolean;
     type: string;
     status: string;

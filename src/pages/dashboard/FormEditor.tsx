@@ -217,6 +217,10 @@ export function FormEditor() {
     const [iconFile, setIconFile] = useState<File | null>(null);
     const [iconUrl, setIconUrl] = useState<string | null>(null);
     const [iconPreview, setIconPreview] = useState<string | null>(null);
+    const [brandingDescription, setBrandingDescription] = useState('');
+    const [brandingImageFile, setBrandingImageFile] = useState<File | null>(null);
+    const [brandingImageUrl, setBrandingImageUrl] = useState<string | null>(null);
+    const [brandingImagePreview, setBrandingImagePreview] = useState<string | null>(null);
     const [deadline, setDeadline] = useState<string>("");
 
     useEffect(() => {
@@ -229,6 +233,9 @@ export function FormEditor() {
             setIsFeatured(Boolean(existingForm.isFeatured));
             setIconFile(null);
             setIconUrl(existingForm.icon || null);
+            setBrandingDescription(existingForm.brandingDescription || '');
+            setBrandingImageFile(null);
+            setBrandingImageUrl(existingForm.brandingImage || null);
             setDeadline(existingForm.deadline ? new Date(existingForm.deadline).toISOString().slice(0, 16) : "");
 
             const sortedCategories = [...(existingForm.categories || [])].sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
@@ -388,6 +395,17 @@ export function FormEditor() {
         setIconPreview(previewUrl);
         return () => URL.revokeObjectURL(previewUrl);
     }, [iconFile, iconUrl]);
+
+    useEffect(() => {
+        if (!brandingImageFile) {
+            setBrandingImagePreview(brandingImageUrl);
+            return;
+        }
+
+        const previewUrl = URL.createObjectURL(brandingImageFile);
+        setBrandingImagePreview(previewUrl);
+        return () => URL.revokeObjectURL(previewUrl);
+    }, [brandingImageFile, brandingImageUrl]);
 
     // CATEGORY HANDLERS
     const handleAddCategory = () => {
@@ -840,12 +858,18 @@ export function FormEditor() {
         payload.append('deadline', deadline ? new Date(deadline).toISOString() : '');
         payload.append('allowMultiMember', String(allowMultiMember));
         payload.append('isFeatured', String(isFeatured));
+        payload.append('brandingDescription', brandingDescription);
         payload.append('categories', JSON.stringify(categoriesPayload));
         payload.append('fields', JSON.stringify(uncategorizedFieldsPayload));
         if (iconFile) {
             payload.append('icon', iconFile);
         } else if (isEditMode && existingForm?.icon && !iconUrl) {
             payload.append('icon', '');
+        }
+        if (brandingImageFile) {
+            payload.append('brandingImage', brandingImageFile);
+        } else if (isEditMode && existingForm?.brandingImage && !brandingImageUrl) {
+            payload.append('brandingImage', '');
         }
 
         try {
@@ -867,7 +891,14 @@ export function FormEditor() {
     const isSaving = isCreating || isUpdating;
     const uncategorizedFields = fields.filter(f => !f.categoryName || !categories.some(c => c.name === f.categoryName));
     const iconPreviewSrc = iconPreview && (
-        iconPreview.startsWith('http') ? iconPreview : `${FILE_BASE_URL}${iconPreview.startsWith('/') ? '' : '/'}${iconPreview}`
+        iconPreview.startsWith('blob:') || iconPreview.startsWith('http')
+            ? iconPreview
+            : `${FILE_BASE_URL}${iconPreview.startsWith('/') ? '' : '/'}${iconPreview}`
+    );
+    const brandingImagePreviewSrc = brandingImagePreview && (
+        brandingImagePreview.startsWith('blob:') || brandingImagePreview.startsWith('http')
+            ? brandingImagePreview
+            : `${FILE_BASE_URL}${brandingImagePreview.startsWith('/') ? '' : '/'}${brandingImagePreview}`
     );
 
     const renderFieldItem = (field: FormField) => (
@@ -1174,6 +1205,80 @@ export function FormEditor() {
                                     {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                                     Save Form
                                 </Button>
+                            </div>
+                        </div>
+
+                        <div className="grid gap-3 rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-slate-50 p-3 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-stretch">
+                            <div className="relative flex min-h-32 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+                                {brandingImagePreviewSrc ? (
+                                    <img
+                                        src={brandingImagePreviewSrc}
+                                        alt="Registration card branding preview"
+                                        className="absolute inset-0 h-full w-full object-cover"
+                                    />
+                                ) : (
+                                    <div className="flex flex-col items-center gap-2 p-4 text-center text-slate-400">
+                                        <ImagePlus className="h-7 w-7" />
+                                        <span className="text-[11px] font-medium">Card image preview</span>
+                                    </div>
+                                )}
+                                <input
+                                    id="form-branding-image"
+                                    type="file"
+                                    accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                                    className="hidden"
+                                    disabled={!canOperate}
+                                    onChange={(event) => {
+                                        const file = event.target.files?.[0];
+                                        if (file) {
+                                            setBrandingImageFile(file);
+                                            setBrandingImageUrl(null);
+                                        }
+                                    }}
+                                />
+                                <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-3 bg-slate-950/65 px-2 py-2">
+                                    <label
+                                        htmlFor="form-branding-image"
+                                        className={cn(
+                                            "cursor-pointer text-[11px] font-semibold text-white hover:text-emerald-200",
+                                            !canOperate && "cursor-not-allowed opacity-50"
+                                        )}
+                                    >
+                                        {brandingImagePreviewSrc ? "Change image" : "Upload image"}
+                                    </label>
+                                    {brandingImagePreviewSrc && (
+                                        <button
+                                            type="button"
+                                            aria-label="Remove branding image"
+                                            disabled={!canOperate}
+                                            onClick={() => {
+                                                setBrandingImageFile(null);
+                                                setBrandingImageUrl(null);
+                                            }}
+                                            className="rounded p-0.5 text-white/80 hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="flex min-w-0 flex-col">
+                                <Label htmlFor="form-branding-description" className="mb-1.5 text-xs font-bold text-slate-700">
+                                    Registration card brand description
+                                </Label>
+                                <textarea
+                                    id="form-branding-description"
+                                    value={brandingDescription}
+                                    onChange={(event) => setBrandingDescription(event.target.value)}
+                                    disabled={!canOperate}
+                                    placeholder="Add a short event or organization introduction to display with this image on the registration card."
+                                    maxLength={500}
+                                    className="min-h-24 flex-1 resize-y rounded-lg border border-slate-200 bg-white p-2.5 text-xs leading-relaxed text-slate-700 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                                />
+                                <div className="mt-1 flex justify-between gap-2 text-[10px] text-slate-400">
+                                    <span>Shown at the top of this program’s registration card</span>
+                                    <span>{brandingDescription.length}/500</span>
+                                </div>
                             </div>
                         </div>
 
