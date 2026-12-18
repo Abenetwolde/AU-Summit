@@ -11,7 +11,8 @@ import {
     useLazyGetApprovedApplicationsQuery,
     useGetFormsQuery,
     useGetFormByIdQuery,
-    ApplicationStatus
+    ApplicationStatus,
+    ApplicationMember
 } from '@/store/services/api';
 import { toast } from 'sonner';
 import {
@@ -97,6 +98,34 @@ export function AccreditedJournalists() {
     const applications = data?.applications || [];
     const totalPages = data?.totalPages || 1;
     const total = data?.total || 0;
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+    const applicationRows = applications.flatMap((application) => {
+        const applicantName = `${application.formData?.first_name || ''} ${application.formData?.last_name || ''}`.trim();
+        const applicantValues = [
+            applicantName,
+            application.formData?.first_name,
+            application.formData?.last_name,
+            application.formData?.email,
+            application.formData?.passport_number,
+            application.formData?.passportNumber,
+            application.user?.fullName,
+            application.user?.email
+        ];
+        const matchesApplicant = !normalizedSearch || applicantValues.some((value) =>
+            String(value || '').toLowerCase().includes(normalizedSearch)
+        );
+        const matchingMembers = normalizedSearch
+            ? (application.members || []).filter((member) =>
+                [member.fullName, member.email, member.passportNumber].some((value) =>
+                    String(value || '').toLowerCase().includes(normalizedSearch)
+                )
+            )
+            : [];
+        return [
+            ...(matchesApplicant ? [{ application, member: null as ApplicationMember | null }] : []),
+            ...matchingMembers.map((member) => ({ application, member }))
+        ];
+    });
 
     const countryName = (code: string) => en[code as keyof typeof en] || code;
 
@@ -361,19 +390,24 @@ export function AccreditedJournalists() {
                             </tr>
                         </thead>
                         <tbody className="[&_tr:last-child]:border-0">
-                            {applications.map((application) => (
-                                <tr key={application.id} className="border-b transition-colors hover:bg-muted/50">
+                            {applicationRows.map(({ application, member }) => (
+                                <tr key={`${application.id}-${member?.id ?? 'applicant'}`} className="border-b transition-colors hover:bg-muted/50">
                                     <td className="p-4 align-middle text-gray-500">{application.id}</td>
                                     <td className="p-4 align-middle font-bold text-slate-800">
-                                        {application.formData?.first_name} {application.formData?.last_name}
+                                        <div>{member?.fullName || `${application.formData?.first_name || ''} ${application.formData?.last_name || ''}`.trim() || application.user?.fullName}</div>
+                                        {member && (
+                                            <div className="mt-1 text-[10px] font-semibold text-indigo-700">
+                                                Crew member · {application.form?.name || 'Crew application'}
+                                            </div>
+                                        )}
                                     </td>
                                     <td className="p-4 align-middle hidden sm:table-cell">
                                         <span className="flex items-center gap-2 font-medium text-slate-600">
-                                            {application.applyingFromCountry?.name || countryName(application.formData.country)}
+                                            {member?.nationality || application.applyingFromCountry?.name || countryName(application.formData.country)}
                                         </span>
                                     </td>
-                                    <td className="p-4 align-middle hidden md:table-cell font-medium text-slate-600">{application.formData.passport_number}</td>
-                                    <td className="p-4 align-middle hidden lg:table-cell text-slate-500">{application.formData.occupation || 'N/A'}</td>
+                                    <td className="p-4 align-middle hidden md:table-cell font-medium text-slate-600">{member?.passportNumber || application.formData.passport_number || application.formData.passportNumber}</td>
+                                    <td className="p-4 align-middle hidden lg:table-cell text-slate-500">{member?.roleInProduction || application.formData.occupation || 'N/A'}</td>
                                     <td className="p-4 align-middle hidden xl:table-cell">
                                         <div className="text-slate-500 font-medium">{application.formData.arrival_date ? new Date(application.formData.arrival_date).toLocaleDateString() : 'N/A'}</div>
                                     </td>
@@ -385,7 +419,7 @@ export function AccreditedJournalists() {
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                onClick={() => navigate(`/dashboard/journalists/${application.id}`)}
+                                                onClick={() => navigate(`/dashboard/journalists/${application.id}`, { state: { crewMemberId: member?.id } })}
                                                 title="View Details"
                                             >
                                                 <Eye className="h-4 w-4 text-gray-500 hover:text-blue-600" />

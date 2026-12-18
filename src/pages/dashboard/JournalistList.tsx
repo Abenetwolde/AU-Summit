@@ -130,24 +130,28 @@ export function JournalistList() {
     const displayData = applications.length > 0 ? applications : [];
 
     // Filter Logic (Frontend filter as fallback or for super admin)
+    const normalizedSearch = searchTerm.trim().toLowerCase();
     const filteredData = displayData.filter((app: any) => {
         const fullName = app.formData?.first_name
             ? `${app.formData.first_name} ${app.formData.last_name || ''}`
             : app.user?.fullName || 'Unknown';
-
-        const passport = app.formData?.passport_number || '';
         const country = app.formData?.country || app.formData?.nationality || '';
         const countryNameVal = countryName(country);
-
-        const normalizedSearch = searchTerm.trim().toLowerCase();
+        const applicantValues = [
+            fullName,
+            app.user?.email,
+            app.formData?.email,
+            app.formData?.passport_number,
+            app.formData?.passportNumber
+        ];
+        const matchesApplicant = !normalizedSearch || applicantValues.some((value) =>
+            String(value || '').toLowerCase().includes(normalizedSearch)
+        );
         const matchesCrew = app.members?.some((member: any) =>
-            [member.fullName, member.email, member.passportNumber]
-                .some((value: string | undefined) => value?.toLowerCase().includes(normalizedSearch))
+            [member.fullName, member.email, member.passportNumber].some((value: string | undefined) =>
+                value?.toLowerCase().includes(normalizedSearch)
+            )
         ) || false;
-        const matchesSearch = !normalizedSearch ||
-            fullName.toLowerCase().includes(normalizedSearch) ||
-            passport.toLowerCase().includes(normalizedSearch) ||
-            matchesCrew;
 
         // Check if selectedCountry matches either the code or the resolved name
         // (Only needed if we are not filtering on the API side, but kept for consistency)
@@ -155,7 +159,30 @@ export function JournalistList() {
             ? (country === selectedCountry || countryNameVal === selectedCountry || country === countryName(selectedCountry))
             : true) : true; // API already filtered for non-super-admin
 
-        return matchesSearch && matchesCountry;
+        return (matchesApplicant || matchesCrew) && matchesCountry;
+    });
+    const displayRows = filteredData.flatMap((app: any) => {
+        const applicantName = app.formData?.first_name
+            ? `${app.formData.first_name} ${app.formData.last_name || ''}`
+            : app.user?.fullName || 'Unknown';
+        const matchesApplicant = !normalizedSearch || [
+            applicantName,
+            app.user?.email,
+            app.formData?.email,
+            app.formData?.passport_number,
+            app.formData?.passportNumber
+        ].some((value) => String(value || '').toLowerCase().includes(normalizedSearch));
+        const matchingMembers = normalizedSearch
+            ? (app.members || []).filter((member: any) =>
+                [member.fullName, member.email, member.passportNumber].some((value: string | undefined) =>
+                    value?.toLowerCase().includes(normalizedSearch)
+                )
+            )
+            : [];
+        return [
+            ...(matchesApplicant ? [{ application: app, member: null }] : []),
+            ...matchingMembers.map((member: any) => ({ application: app, member }))
+        ];
     });
 
     const getStatusColor = (status: string) => {
@@ -357,14 +384,14 @@ export function JournalistList() {
                             </tr>
                         </thead>
                         <tbody className="[&_tr:last-child]:border-0">
-                            {filteredData.map((app: any, index: number) => {
+                            {displayRows.map(({ application: app, member }: any, index: number) => {
                                 // Data mapping
-                                const fullName = app.formData?.first_name
+                                const fullName = member?.fullName || (app.formData?.first_name
                                     ? `${app.formData.first_name} ${app.formData.last_name || ''}`
-                                    : app.user?.fullName || 'Unknown';
-                                const occupation = app.formData?.occupation || 'Journalist';
+                                    : app.user?.fullName || 'Unknown');
+                                const occupation = member?.roleInProduction || app.formData?.occupation || 'Journalist';
                                 const country = app.formData?.country || app.formData?.nationality || '';
-                                const passport = app.formData?.passport_number || 'N/A';
+                                const passport = member?.passportNumber || app.formData?.passport_number || app.formData?.passportNumber || 'N/A';
                                 const submissionDate = app.createdAt ? new Date(app.createdAt).toLocaleDateString('en-GB') : 'N/A';
                                 const photoUrl = getApplicantPhotoUrl(app);
 
@@ -372,7 +399,7 @@ export function JournalistList() {
                                 const emaStatus = app.status || 'PENDING';
 
                                 return (
-                                    <tr key={app.id} className="border-b transition-colors hover:bg-muted/50">
+                                    <tr key={`${app.id}-${member?.id ?? 'applicant'}`} className="border-b transition-colors hover:bg-muted/50">
                                         <td className="p-4 align-middle text-gray-500">0{index + 1}</td>
                                         <td className="p-4 align-middle">
                                             <div className="flex items-center gap-3">
@@ -401,13 +428,18 @@ export function JournalistList() {
                                                 </div>
                                                 <div>
                                                     <div className="font-bold text-gray-900">{fullName}</div>
+                                                    {member && (
+                                                        <div className="text-[10px] font-semibold text-indigo-700">
+                                                            Crew member · {app.form?.name || 'Crew application'}
+                                                        </div>
+                                                    )}
                                                     <div className="text-xs text-gray-500">{occupation}</div>
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="p-4 align-middle hidden sm:table-cell">
                                             <div className="flex items-center gap-2 font-bold text-gray-700">
-                                                {app.applyingFromCountry?.name || countryName(country)}
+                                                {member?.nationality || app.applyingFromCountry?.name || countryName(country)}
                                             </div>
                                         </td>
                                         <td className="p-4 align-middle font-bold text-gray-700">{passport}</td>
@@ -441,7 +473,7 @@ export function JournalistList() {
 
                                         <td className="p-4 align-middle sticky right-0 bg-white group-hover:bg-muted/50 z-10 shadow-[-4px_0_10px_-4px_rgba(0,0,0,0.1)]">
                                             {checkPermission('application:view:by-id') && (
-                                                <Button variant="outline" size="sm" className="hidden lg:flex h-8 text-blue-500 border-blue-200 hover:bg-blue-50 hover:text-blue-700 font-bold" onClick={() => navigate(`${basePath}/journalists/${app.id}`, { state: { application: app } })}>
+                                                <Button variant="outline" size="sm" className="hidden lg:flex h-8 text-blue-500 border-blue-200 hover:bg-blue-50 hover:text-blue-700 font-bold" onClick={() => navigate(`${basePath}/journalists/${app.id}`, { state: { application: app, crewMemberId: member?.id } })}>
                                                     View More <Eye className="ml-1 h-3 w-3" />
                                                 </Button>
                                             )}
@@ -449,7 +481,7 @@ export function JournalistList() {
                                     </tr>
                                 );
                             })}
-                            {displayData.length === 0 && (
+                            {displayRows.length === 0 && (
                                 <tr>
                                     <td colSpan={5 + workflowStepInfo.length} className="p-8 text-center text-muted-foreground">
                                         No applications found.

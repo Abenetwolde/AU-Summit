@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,17 +25,30 @@ import {
 
 interface CrewMemberReviewTableProps {
   applicationId: number;
+  focusMemberId?: number;
 }
 
 export function CrewMemberReviewTable({
   applicationId,
+  focusMemberId,
 }: CrewMemberReviewTableProps) {
   const { data, isLoading, isError } = useGetApplicationMembersQuery(applicationId);
 
   // Track expanded members
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
+  const memberCardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
   const members = data?.members || [];
+
+  useEffect(() => {
+    if (!focusMemberId || !members.some((member) => member.id === focusMemberId)) return;
+
+    setExpandedIds((current) => new Set(current).add(focusMemberId));
+    const frame = window.requestAnimationFrame(() => {
+      memberCardRefs.current.get(focusMemberId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusMemberId, data?.members]);
 
   const toggleExpand = (id: number) => {
     setExpandedIds((prev) => {
@@ -261,7 +274,13 @@ export function CrewMemberReviewTable({
           return (
             <Card
               key={member.id}
-              className={`border bg-white shadow-2xs transition-all rounded-xl overflow-hidden ${cardBorderColor}`}
+              ref={(element) => {
+                if (element) memberCardRefs.current.set(member.id, element);
+                else memberCardRefs.current.delete(member.id);
+              }}
+              className={`border bg-white shadow-2xs transition-all rounded-xl overflow-hidden ${cardBorderColor} ${
+                focusMemberId === member.id ? 'ring-2 ring-indigo-400 ring-offset-2' : ''
+              }`}
             >
               {/* Clickable Header Bar - Press to Expand / Shrink */}
               <div
@@ -320,6 +339,11 @@ export function CrewMemberReviewTable({
                       <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                         {member.roleInProduction}
                       </span>
+                      {focusMemberId === member.id && (
+                        <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[10px]" variant="outline">
+                          Selected from search
+                        </Badge>
+                      )}
                       {hasIssue && member.rejectionReason && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-300">
                           <AlertTriangle className="w-2.5 h-2.5 text-amber-600" /> Action Required

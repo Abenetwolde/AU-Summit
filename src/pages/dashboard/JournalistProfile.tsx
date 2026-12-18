@@ -137,6 +137,8 @@ export function JournalistProfile() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const location = useLocation();
+    const navigationState = location.state as { crewMemberId?: number | string } | null;
+    const focusCrewMemberId = navigationState?.crewMemberId ? Number(navigationState.crewMemberId) : undefined;
     const { user, checkPermission } = useAuth();
     // const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
 
@@ -237,7 +239,7 @@ export function JournalistProfile() {
     const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
 
     // Tab navigation and UX states
-    const [selectedTab, setSelectedTab] = useState<string>('');
+    const [selectedTab, setSelectedTab] = useState<string>(focusCrewMemberId ? 'crew' : '');
     const tabsRailRef = useRef<HTMLDivElement>(null);
     const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
     const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
@@ -594,6 +596,12 @@ export function JournalistProfile() {
             setSelectedTab(allTabsList[0].id);
         }
     }, [allTabsList, selectedTab]);
+
+    useEffect(() => {
+        if (focusCrewMemberId) {
+            setSelectedTab('crew');
+        }
+    }, [focusCrewMemberId]);
 
     const currentActiveTab = selectedTab || (allTabsList[0]?.id || 'equipment');
     const currentTabIndex = allTabsList.findIndex(t => t.id === currentActiveTab);
@@ -1636,7 +1644,10 @@ export function JournalistProfile() {
                                         </div>
                                     </CardHeader>
                                     <CardContent className="p-4 sm:p-6 space-y-6">
-                                        <CrewMemberReviewTable applicationId={Number(id)} />
+                                        <CrewMemberReviewTable
+                                            applicationId={Number(id)}
+                                            focusMemberId={focusCrewMemberId}
+                                        />
 
                                         {/* Linear Tab Navigation Controls at Bottom of Crew Card */}
                                         <div className="pt-6 border-t border-slate-100 flex items-center justify-between gap-3">
