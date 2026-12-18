@@ -932,8 +932,14 @@ export interface SuperAdminOverview {
         pending: number;
     };
     applicationTypes: {
-        crewBased: number;
-        individual: number;
+        approved: {
+            crewBased: number;
+            individual: number;
+        };
+        pending: {
+            crewBased: number;
+            individual: number;
+        };
     };
 }
 

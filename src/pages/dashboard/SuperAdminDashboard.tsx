@@ -861,7 +861,7 @@ export default function SuperAdminDashboard() {
                   <span className="text-white/60 text-sm mb-1 font-medium">People</span>
                 </div>
                 <p className="text-white/70 text-xs mt-2">
-                  Applications: {overview?.applicationTypes?.crewBased ?? 0} crew-based · {overview?.applicationTypes?.individual ?? 0} individual
+                  Approved applications: {overview?.applicationTypes?.approved?.crewBased ?? 0} crew-based · {overview?.applicationTypes?.approved?.individual ?? 0} individual
                 </p>
               </CardContent>
             </Card>
@@ -879,7 +879,7 @@ export default function SuperAdminDashboard() {
                   <span className="text-white/60 text-sm mb-1 font-medium">People</span>
                 </div>
                 <p className="text-white/70 text-xs mt-2">
-                  Applications: {overview?.applicationTypes?.crewBased ?? 0} crew-based · {overview?.applicationTypes?.individual ?? 0} individual
+                  Pending applications: {overview?.applicationTypes?.pending?.crewBased ?? 0} crew-based · {overview?.applicationTypes?.pending?.individual ?? 0} individual
                 </p>
               </CardContent>
             </Card>
