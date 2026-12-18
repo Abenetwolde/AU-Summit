@@ -48,6 +48,7 @@ export function EntryWorkflowDashboard() {
     const [expandedApplications, setExpandedApplications] = useState<Set<number>>(() => new Set());
     const limit = 10;
     const isExporting = exportType !== null;
+    const normalizedSearch = search.trim().toLowerCase();
 
     const handleResetFilters = () => {
         setSearch('');
@@ -197,8 +198,10 @@ export function EntryWorkflowDashboard() {
         );
     };
 
-    const handleViewDetails = (app: any) => {
-        navigate(`/dashboard/journalists/${app.id}`, { state: { application: app, phase: 'entry' } });
+    const handleViewDetails = (app: any, crewMemberId?: number) => {
+        navigate(`/dashboard/journalists/${app.id}`, {
+            state: { application: app, phase: 'entry', crewMemberId }
+        });
     };
 
     const toggleCrewMembers = (applicationId: number) => {
@@ -510,10 +513,30 @@ export function EntryWorkflowDashboard() {
                                         );
                                         const crewMembers = Array.isArray(app.members) ? app.members : [];
                                         const isCrewExpanded = expandedApplications.has(app.id);
+                                        const applicantName = app.formData?.first_name
+                                            ? `${app.formData.first_name} ${app.formData.last_name || ''}`
+                                            : app.user?.fullName || '';
+                                        const applicantValues = [
+                                            applicantName,
+                                            app.user?.email,
+                                            app.formData?.email,
+                                            app.formData?.passport_number,
+                                            app.formData?.passportNumber
+                                        ];
+                                        const matchesApplicant = !normalizedSearch || applicantValues.some((value: unknown) =>
+                                            String(value || '').toLowerCase().includes(normalizedSearch)
+                                        );
+                                        const matchingCrewMembers = normalizedSearch
+                                            ? crewMembers.filter((member: any) =>
+                                                [member.fullName, member.email, member.passportNumber].some((value: string | null | undefined) =>
+                                                    value?.toLowerCase().includes(normalizedSearch)
+                                                )
+                                            )
+                                            : [];
 
                                         return (
                                             <Fragment key={app.id}>
-                                            <TableRow
+                                            {matchesApplicant && <TableRow
                                                 className={cn(
                                                     "transition-colors",
                                                     isResubmitted
@@ -609,8 +632,61 @@ export function EntryWorkflowDashboard() {
                                                     View
                                                 </Button>
                                             </TableCell>
-                                            </TableRow>
-                                            {isCrewExpanded && (
+                                            </TableRow>}
+                                            {matchingCrewMembers.map((member: any) => (
+                                                <TableRow
+                                                    key={`${app.id}-crew-result-${member.id}`}
+                                                    className="bg-indigo-50/40 hover:bg-indigo-50 border-l-4 border-l-indigo-300"
+                                                >
+                                                    <TableCell className="font-mono font-medium text-slate-500">
+                                                        #{app.id}
+                                                    </TableCell>
+                                                    <TableCell className="font-medium">
+                                                        <div className="flex flex-col gap-1 items-start">
+                                                            <span className="font-semibold text-slate-900">{member.fullName || 'N/A'}</span>
+                                                            <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200 text-[10px]">
+                                                                Crew member · {app.form?.name || 'Crew application'}
+                                                            </Badge>
+                                                            <span className="text-xs text-slate-500">{member.roleInProduction || 'Crew member'}</span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex flex-col gap-1 items-start">
+                                                            <Badge variant="outline" className="text-xs font-semibold bg-slate-50 text-slate-800 border-slate-200">
+                                                                {app.form?.name || 'Standard Form'}
+                                                            </Badge>
+                                                            <span className="text-xs font-mono text-slate-500">
+                                                                Passport: {member.passportNumber || 'N/A'}
+                                                            </span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="text-muted-foreground">{member.email || 'N/A'}</TableCell>
+                                                    <TableCell>{getStatusBadge(getRoleApprovalStatus(app))}</TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="text-sm font-medium text-blue-700">
+                                                                {app.approvals?.filter((a: any) => a.workflowStep && !a.workflowStep.isExitStep && a.status === 'APPROVED').length} / {app.approvals?.filter((a: any) => a.workflowStep && !a.workflowStep.isExitStep).length}
+                                                            </div>
+                                                            <div className="text-xs text-muted-foreground text-blue-400">Steps</div>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="text-muted-foreground">
+                                                        {new Date(app.createdAt).toLocaleDateString()}
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() => handleViewDetails(app, member.id)}
+                                                            className="gap-2"
+                                                        >
+                                                            <Eye className="w-4 h-4" />
+                                                            View
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                            {matchesApplicant && isCrewExpanded && (
                                                 <TableRow key={`${app.id}-crew`} className="bg-slate-50/80 hover:bg-slate-50">
                                                     <TableCell colSpan={8} className="p-4">
                                                         <div className="rounded-lg border border-slate-200 bg-white">
