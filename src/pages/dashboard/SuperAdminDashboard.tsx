@@ -847,6 +847,39 @@ export default function SuperAdminDashboard() {
               </CardContent>
             </Card>
 
+            {/* Personnel counts differ from application counts when a submission includes crew */}
+            <Card className="border-0 shadow-sm bg-gradient-to-br from-sky-600 to-indigo-700 text-white overflow-hidden relative group">
+              <div className="absolute top-0 right-0 -p-4 opacity-10 group-hover:scale-110 transition-transform">
+                <Users className="h-24 w-24" />
+              </div>
+              <CardContent className="p-6 relative">
+                <p className="text-white/80 text-sm font-semibold uppercase tracking-wider mb-1">Approved Personnel</p>
+                <div className="flex items-end gap-3">
+                  <h3 className="text-4xl font-bold">
+                    {overview?.personnel?.approved ?? 0}
+                  </h3>
+                  <span className="text-white/60 text-sm mb-1 font-medium">People</span>
+                </div>
+                <p className="text-white/70 text-xs mt-2">Crew members count individually; each non-crew application counts as one person</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-sm bg-gradient-to-br from-violet-600 to-fuchsia-700 text-white overflow-hidden relative group">
+              <div className="absolute top-0 right-0 -p-4 opacity-10 group-hover:scale-110 transition-transform">
+                <Clock className="h-24 w-24" />
+              </div>
+              <CardContent className="p-6 relative">
+                <p className="text-white/80 text-sm font-semibold uppercase tracking-wider mb-1">Pending Personnel</p>
+                <div className="flex items-end gap-3">
+                  <h3 className="text-4xl font-bold">
+                    {overview?.personnel?.pending ?? 0}
+                  </h3>
+                  <span className="text-white/60 text-sm mb-1 font-medium">People</span>
+                </div>
+                <p className="text-white/70 text-xs mt-2">Crew members count individually; each non-crew application counts as one person</p>
+              </CardContent>
+            </Card>
+
             <Card className="border-0 shadow-sm bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white overflow-hidden relative group">
               <div className="absolute top-0 right-0 -p-4 opacity-10 group-hover:scale-110 transition-transform">
                 <Plane className="h-24 w-24" />

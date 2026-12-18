@@ -927,6 +927,10 @@ export interface SuperAdminOverview {
     pendingApplications: SuperAdminMetric;
     totalEntered?: SuperAdminMetric;
     totalExited?: SuperAdminMetric;
+    personnel: {
+        approved: number;
+        pending: number;
+    };
 }
 
 export interface ActivePublishedFormInfo {
