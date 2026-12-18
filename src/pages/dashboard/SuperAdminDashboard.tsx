@@ -860,7 +860,9 @@ export default function SuperAdminDashboard() {
                   </h3>
                   <span className="text-white/60 text-sm mb-1 font-medium">People</span>
                 </div>
-                <p className="text-white/70 text-xs mt-2">Crew members count individually; each non-crew application counts as one person</p>
+                <p className="text-white/70 text-xs mt-2">
+                  Applications: {overview?.applicationTypes?.crewBased ?? 0} crew-based · {overview?.applicationTypes?.individual ?? 0} individual
+                </p>
               </CardContent>
             </Card>
 
@@ -876,7 +878,9 @@ export default function SuperAdminDashboard() {
                   </h3>
                   <span className="text-white/60 text-sm mb-1 font-medium">People</span>
                 </div>
-                <p className="text-white/70 text-xs mt-2">Crew members count individually; each non-crew application counts as one person</p>
+                <p className="text-white/70 text-xs mt-2">
+                  Applications: {overview?.applicationTypes?.crewBased ?? 0} crew-based · {overview?.applicationTypes?.individual ?? 0} individual
+                </p>
               </CardContent>
             </Card>
 

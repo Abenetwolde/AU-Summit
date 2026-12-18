@@ -931,6 +931,10 @@ export interface SuperAdminOverview {
         approved: number;
         pending: number;
     };
+    applicationTypes: {
+        crewBased: number;
+        individual: number;
+    };
 }
 
 export interface ActivePublishedFormInfo {
