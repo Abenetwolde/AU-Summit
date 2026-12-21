@@ -304,6 +304,7 @@ export interface LandingPageSettings {
     description: string;
     mainLogoUrl: string | null;
     footerLogoUrl: string | null;
+    heroBrandingImageUrl: string | null;
     heroBackgroundUrl: string | null;
     heroBackgroundUrls: string[];
     deadlineDate: string | null;

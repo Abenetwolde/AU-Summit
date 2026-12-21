@@ -27,6 +27,7 @@ interface Language {
 interface SystemSettingsForm {
     heroMotto: string;
     description: string;
+    heroBrandingImageUrl: string | null;
     privacyPolicyContent: string;
     deadlineEnabled: boolean;
     deadlineDate: string;
@@ -39,6 +40,7 @@ interface SystemSettingsForm {
 const DEFAULT_SETTINGS: SystemSettingsForm = {
     heroMotto: "Cover the Future of Africa",
     description: "Secure your official media accreditation for the African Union Summit.",
+    heroBrandingImageUrl: null,
     privacyPolicyContent: "<h1>Privacy Policy</h1><p>Your privacy is important to us...</p>",
     deadlineEnabled: true,
     deadlineDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
@@ -63,7 +65,20 @@ export function SystemSettings() {
     // File inputs state
     const [mainLogo, setMainLogo] = useState<File | null>(null);
     const [footerLogo, setFooterLogo] = useState<File | null>(null);
+    const [heroBrandingImageFile, setHeroBrandingImageFile] = useState<File | null>(null);
+    const [heroBrandingImagePreview, setHeroBrandingImagePreview] = useState<string | null>(null);
     const [newHeroFiles, setNewHeroFiles] = useState<File[]>([]);
+
+    useEffect(() => {
+        if (!heroBrandingImageFile) {
+            setHeroBrandingImagePreview(null);
+            return;
+        }
+
+        const previewUrl = URL.createObjectURL(heroBrandingImageFile);
+        setHeroBrandingImagePreview(previewUrl);
+        return () => URL.revokeObjectURL(previewUrl);
+    }, [heroBrandingImageFile]);
 
     // Sync API data to local state
     useEffect(() => {
@@ -71,6 +86,7 @@ export function SystemSettings() {
             setSettings({
                 heroMotto: apiSettings.heroMotto || DEFAULT_SETTINGS.heroMotto,
                 description: apiSettings.description || DEFAULT_SETTINGS.description,
+                heroBrandingImageUrl: apiSettings.heroBrandingImageUrl || null,
                 privacyPolicyContent: apiSettings.privacyPolicyContent || DEFAULT_SETTINGS.privacyPolicyContent,
                 deadlineEnabled: !!apiSettings.deadlineDate,
                 deadlineDate: apiSettings.deadlineDate ? new Date(apiSettings.deadlineDate).toISOString().split('T')[0] : DEFAULT_SETTINGS.deadlineDate,
@@ -108,6 +124,11 @@ export function SystemSettings() {
 
         if (mainLogo) formData.append('mainLogo', mainLogo);
         if (footerLogo) formData.append('footerLogo', footerLogo);
+        if (heroBrandingImageFile) {
+            formData.append('heroBrandingImage', heroBrandingImageFile);
+        } else if (!settings.heroBrandingImageUrl) {
+            formData.append('heroBrandingImageUrl', '');
+        }
 
         // Handle Hero Background Gallery
         // Filter out temporary blob URLs (they represent new files)
@@ -128,6 +149,7 @@ export function SystemSettings() {
             toast.success("Settings saved successfully");
             setMainLogo(null);
             setFooterLogo(null);
+            setHeroBrandingImageFile(null);
             setNewHeroFiles([]);
         } catch (error: any) {
             console.error(error);
@@ -277,6 +299,77 @@ export function SystemSettings() {
                                         <Input id="footerLogoInput" type="file" className="hidden" accept="image/*" onChange={(e) => setFooterLogo(e.target.files?.[0] || null)} />
                                     </div>
                                     <p className="text-xs text-center text-muted-foreground">Footer / Partner Logo</p>
+                                </div>
+                            </div>
+
+                            <Separator />
+
+                            <div className="space-y-3">
+                                <div>
+                                    <Label className="text-base font-bold">Hero Spotlight Image</Label>
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        A single editorial image displayed in a polished frame on the right side of the home page hero.
+                                        Landscape images work best (JPG, PNG, or WebP; up to 5 MB).
+                                    </p>
+                                </div>
+                                <div className="group relative aspect-[16/9] w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm transition hover:border-blue-300 focus-within:ring-2 focus-within:ring-blue-500">
+                                    <label
+                                        htmlFor="heroBrandingImageInput"
+                                        className="absolute inset-0 cursor-pointer"
+                                    >
+                                        {heroBrandingImagePreview || settings.heroBrandingImageUrl ? (
+                                            <>
+                                                <img
+                                                    src={heroBrandingImagePreview || getFileUrl(settings.heroBrandingImageUrl)}
+                                                    alt="Hero spotlight preview"
+                                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                                                />
+                                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
+                                                <div className="absolute bottom-3 left-4 text-left">
+                                                    <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/80">
+                                                        Hero spotlight
+                                                    </span>
+                                                    <p className="mt-1 text-sm font-medium text-white">Click to change image</p>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400 transition-colors group-hover:text-blue-600">
+                                                <ImageIcon className="h-8 w-8" />
+                                                <span className="text-xs font-semibold uppercase tracking-wider">Add hero spotlight image</span>
+                                            </div>
+                                        )}
+                                        <Input
+                                            id="heroBrandingImageInput"
+                                            type="file"
+                                            className="sr-only"
+                                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                            onChange={(event) => {
+                                                const file = event.target.files?.[0];
+                                                if (file && file.size > 5 * 1024 * 1024) {
+                                                    toast.error("Hero spotlight images must be 5 MB or smaller.");
+                                                    event.target.value = '';
+                                                    return;
+                                                }
+                                                setHeroBrandingImageFile(file || null);
+                                                event.target.value = '';
+                                            }}
+                                        />
+                                    </label>
+                                    {(heroBrandingImagePreview || settings.heroBrandingImageUrl) && (
+                                        <Button
+                                            type="button"
+                                            variant="destructive"
+                                            size="icon"
+                                            aria-label="Remove hero spotlight image"
+                                            className="absolute right-3 top-3 z-10 h-8 w-8 rounded-full shadow-lg"
+                                            onClick={() => {
+                                                setHeroBrandingImageFile(null);
+                                                setSettings(prev => ({ ...prev, heroBrandingImageUrl: null }));
+                                            }}
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
 
