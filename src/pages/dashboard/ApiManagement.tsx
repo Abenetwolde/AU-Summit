@@ -56,6 +56,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/auth/context';
 import { apiProviderSchema, integrationSchema } from '@/lib/validation-schemas';
+import ApplicationWebhookManager from '@/components/dashboard/ApplicationWebhookManager';
 
 type ApiProviderFormValues = z.infer<typeof apiProviderSchema>;
 type IntegrationFormValues = z.infer<typeof integrationSchema>;
@@ -214,6 +215,7 @@ export default function ApiManagement() {
                         />
                     </div>
                     <Button
+                        hidden={activeTab === 'webhooks'}
                         disabled={readOnly}
                         className="w-full sm:w-auto rounded-full bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-200"
                         onClick={() => {
@@ -241,6 +243,10 @@ export default function ApiManagement() {
                     <TabsTrigger value="integrations" className="flex-1 sm:flex-none whitespace-nowrap rounded-full px-4 sm:px-8 py-2 data-[state=active]:bg-white data-[state=active]:shadow-sm">
                         <Layers className="h-4 w-4 mr-2" />
                         Integrations
+                    </TabsTrigger>
+                    <TabsTrigger value="webhooks" className="flex-1 sm:flex-none whitespace-nowrap rounded-full px-4 sm:px-8 py-2 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                        <Shield className="h-4 w-4 mr-2" />
+                        Approval Webhooks
                     </TabsTrigger>
                 </TabsList>
 
@@ -407,6 +413,10 @@ export default function ApiManagement() {
                             )}
                         </CardContent>
                     </Card>
+                </TabsContent>
+
+                <TabsContent value="webhooks" className="space-y-6">
+                    <ApplicationWebhookManager readOnly={readOnly} />
                 </TabsContent>
 
                 {/* Provider Modal */}

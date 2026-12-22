@@ -875,6 +875,45 @@ export interface IntegrationConfig {
     updatedAt: string;
 }
 
+export type ApplicationWebhookAuthType = 'BEARER' | 'API_KEY';
+export type ApplicationWebhookDeliveryStatus = 'PENDING' | 'PROCESSING' | 'RETRYING' | 'DELIVERED' | 'FAILED';
+
+export interface ApplicationWebhookConfig {
+    id: number;
+    formId: number;
+    endpoint: string;
+    authType: ApplicationWebhookAuthType;
+    authHeaderName: string;
+    fieldMapping: Record<string, string | { lead?: string; member?: string }>;
+    isActive: boolean;
+    hasSecret: boolean;
+    form?: { form_id: number; name: string };
+}
+
+export interface ApplicationWebhookDelivery {
+    id: number;
+    configId: number;
+    applicationId: number;
+    sourceId: string;
+    status: ApplicationWebhookDeliveryStatus;
+    attempts: number;
+    nextAttemptAt?: string | null;
+    deliveredAt?: string | null;
+    responseStatus?: number | null;
+    lastError?: string | null;
+    createdAt: string;
+}
+
+export interface ApplicationWebhookSavePayload {
+    formId: number;
+    endpoint: string;
+    authType: ApplicationWebhookAuthType;
+    authHeaderName: string;
+    secret?: string;
+    fieldMapping: Record<string, string | { lead?: string; member?: string }>;
+    isActive: boolean;
+}
+
 export interface ApiProvidersResponse {
     success: boolean;
     message: string;
@@ -1282,7 +1321,7 @@ const baseQueryWithReauth = async (args: any, api: any, extraOptions: any) => {
 export const api = createApi({
     reducerPath: 'api',
     baseQuery: baseQueryWithReauth,
-    tagTypes: ['Role', 'Permission', 'Application', 'Form', 'User', 'Category', 'WorkflowStep', 'Invitation', 'Badge', 'EquipCatalog', 'Integration', 'APIProvider', 'Embassy', 'Country', 'Organization', 'EmailTemplate', 'LandingPage', 'Workflow', 'Notification', 'AirlineOffice', 'AccreditationStatus', 'Entries', 'SuperAdmin', 'ApplicationMember'],
+    tagTypes: ['Role', 'Permission', 'Application', 'Form', 'User', 'Category', 'WorkflowStep', 'Invitation', 'Badge', 'EquipCatalog', 'Integration', 'APIProvider', 'Embassy', 'Country', 'Organization', 'EmailTemplate', 'LandingPage', 'Workflow', 'Notification', 'AirlineOffice', 'AccreditationStatus', 'Entries', 'SuperAdmin', 'ApplicationMember', 'ApplicationWebhook'],
     endpoints: (builder) => ({
         getRegistrationStats: builder.query<RegistrationStats, void>({
             query: () => '/analytics/stats',
@@ -1519,6 +1558,33 @@ export const api = createApi({
                 method: 'DELETE',
             }),
             invalidatesTags: ['Integration' as any],
+        }),
+        getApplicationWebhooks: builder.query<{ configs: ApplicationWebhookConfig[]; deliveries: ApplicationWebhookDelivery[] }, void>({
+            query: () => '/api-management/application-webhooks',
+            providesTags: ['ApplicationWebhook'],
+        }),
+        createApplicationWebhook: builder.mutation<{ config: ApplicationWebhookConfig }, ApplicationWebhookSavePayload>({
+            query: (body) => ({
+                url: '/api-management/application-webhooks',
+                method: 'POST',
+                body,
+            }),
+            invalidatesTags: ['ApplicationWebhook'],
+        }),
+        updateApplicationWebhook: builder.mutation<{ config: ApplicationWebhookConfig }, { id: number; data: ApplicationWebhookSavePayload }>({
+            query: ({ id, data }) => ({
+                url: `/api-management/application-webhooks/${id}`,
+                method: 'PUT',
+                body: data,
+            }),
+            invalidatesTags: ['ApplicationWebhook'],
+        }),
+        retryApplicationWebhookDelivery: builder.mutation<{ message: string }, { configId: number; deliveryId: number }>({
+            query: ({ configId, deliveryId }) => ({
+                url: `/api-management/application-webhooks/${configId}/deliveries/${deliveryId}/retry`,
+                method: 'POST',
+            }),
+            invalidatesTags: ['ApplicationWebhook'],
         }),
         getApplications: builder.query<ApplicationsResponse['data'], { page?: number; limit?: number; search?: string; is_manual?: boolean; formId?: number } | void>({
             query: (params) => {
@@ -2609,6 +2675,10 @@ export const {
     useUpdateApiProviderMutation,
     useDeleteApiProviderMutation,
     useGetIntegrationsQuery,
+    useGetApplicationWebhooksQuery,
+    useCreateApplicationWebhookMutation,
+    useUpdateApplicationWebhookMutation,
+    useRetryApplicationWebhookDeliveryMutation,
     useCreateIntegrationMutation,
     useUpdateIntegrationMutation,
     useDeleteIntegrationMutation,
