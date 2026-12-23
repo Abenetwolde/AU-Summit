@@ -884,7 +884,10 @@ export interface ApplicationWebhookConfig {
     endpoint: string;
     authType: ApplicationWebhookAuthType;
     authHeaderName: string;
-    fieldMapping: Record<string, string | { lead?: string; member?: string }>;
+    fieldMapping: Record<string, string | {
+        lead?: string | string[];
+        member?: string | string[];
+    }>;
     isActive: boolean;
     hasSecret: boolean;
     form?: { form_id: number; name: string };
@@ -902,6 +905,29 @@ export interface ApplicationWebhookDelivery {
     responseStatus?: number | null;
     lastError?: string | null;
     createdAt: string;
+    updatedAt: string;
+    config?: {
+        formId: number;
+        form?: { form_id: number; name: string };
+    };
+}
+
+export interface ApplicationWebhookDeliveryQuery {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: ApplicationWebhookDeliveryStatus;
+    configId?: number;
+}
+
+export interface ApplicationWebhookDeliveriesPage {
+    deliveries: ApplicationWebhookDelivery[];
+    deliveryPagination: {
+        total: number;
+        currentPage: number;
+        totalPages: number;
+        limit: number;
+    };
 }
 
 export interface ApplicationWebhookSavePayload {
@@ -910,7 +936,10 @@ export interface ApplicationWebhookSavePayload {
     authType: ApplicationWebhookAuthType;
     authHeaderName: string;
     secret?: string;
-    fieldMapping: Record<string, string | { lead?: string; member?: string }>;
+    fieldMapping: Record<string, string | {
+        lead?: string | string[];
+        member?: string | string[];
+    }>;
     isActive: boolean;
 }
 
@@ -1559,8 +1588,11 @@ export const api = createApi({
             }),
             invalidatesTags: ['Integration' as any],
         }),
-        getApplicationWebhooks: builder.query<{ configs: ApplicationWebhookConfig[]; deliveries: ApplicationWebhookDelivery[] }, void>({
-            query: () => '/api-management/application-webhooks',
+        getApplicationWebhooks: builder.query<{ configs: ApplicationWebhookConfig[] } & ApplicationWebhookDeliveriesPage, ApplicationWebhookDeliveryQuery>({
+            query: (params) => ({
+                url: '/api-management/application-webhooks',
+                params,
+            }),
             providesTags: ['ApplicationWebhook'],
         }),
         createApplicationWebhook: builder.mutation<{ config: ApplicationWebhookConfig }, ApplicationWebhookSavePayload>({
