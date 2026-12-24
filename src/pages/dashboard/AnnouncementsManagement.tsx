@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Loader2, Newspaper, Plus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
     Announcement,
-    AnnouncementPayload,
+    getFileUrl,
     useCreateAnnouncementMutation,
     useDeleteAnnouncementMutation,
     useGetAnnouncementsForManagementQuery,
@@ -21,6 +21,7 @@ type AnnouncementForm = {
     summary: string;
     source: string;
     url: string;
+    imageUrl: string;
     publishedAt: string;
     isPublished: boolean;
 };
@@ -30,6 +31,7 @@ const emptyForm: AnnouncementForm = {
     summary: '',
     source: '',
     url: '',
+    imageUrl: '',
     publishedAt: '',
     isPublished: false
 };
@@ -41,15 +43,6 @@ function toLocalDateTime(value?: string) {
     return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-function toPayload(form: AnnouncementForm): AnnouncementPayload {
-    return {
-        ...form,
-        source: form.source.trim() || null,
-        publishedAt: new Date(form.publishedAt).toISOString(),
-        isPublished: form.isPublished
-    };
-}
-
 export function AnnouncementsManagement() {
     const { data: announcements = [], isLoading, isError } = useGetAnnouncementsForManagementQuery();
     const [createAnnouncement, { isLoading: isCreating }] = useCreateAnnouncementMutation();
@@ -58,21 +51,38 @@ export function AnnouncementsManagement() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editing, setEditing] = useState<Announcement | null>(null);
     const [form, setForm] = useState<AnnouncementForm>(emptyForm);
+    const [imageFile, setImageFile] = useState<File | null>(null);
+    const [imagePreviewUrl, setImagePreviewUrl] = useState('');
+    const imageInputRef = useRef<HTMLInputElement>(null);
     const saving = isCreating || isUpdating;
+
+    useEffect(() => {
+        if (imageFile) {
+            const previewUrl = URL.createObjectURL(imageFile);
+            setImagePreviewUrl(previewUrl);
+            return () => URL.revokeObjectURL(previewUrl);
+        }
+        setImagePreviewUrl(form.imageUrl ? getFileUrl(form.imageUrl) : '');
+    }, [form.imageUrl, imageFile]);
 
     const startCreate = () => {
         setEditing(null);
+        setImageFile(null);
+        if (imageInputRef.current) imageInputRef.current.value = '';
         setForm({ ...emptyForm, publishedAt: toLocalDateTime(new Date().toISOString()) });
         setDialogOpen(true);
     };
 
     const startEdit = (announcement: Announcement) => {
         setEditing(announcement);
+        setImageFile(null);
+        if (imageInputRef.current) imageInputRef.current.value = '';
         setForm({
             title: announcement.title,
             summary: announcement.summary,
             source: announcement.source || '',
             url: announcement.url,
+            imageUrl: announcement.imageUrl || '',
             publishedAt: toLocalDateTime(announcement.publishedAt),
             isPublished: announcement.isPublished
         });
@@ -86,7 +96,15 @@ export function AnnouncementsManagement() {
         }
 
         try {
-            const payload = toPayload(form);
+            const payload = new FormData();
+            payload.append('title', form.title.trim());
+            payload.append('summary', form.summary.trim());
+            payload.append('source', form.source.trim());
+            payload.append('url', form.url.trim());
+            payload.append('imageUrl', form.imageUrl);
+            payload.append('publishedAt', new Date(form.publishedAt).toISOString());
+            payload.append('isPublished', String(form.isPublished));
+            if (imageFile) payload.append('image', imageFile);
             if (editing) {
                 await updateAnnouncement({ id: editing.id, data: payload }).unwrap();
                 toast.success('Announcement updated');
@@ -155,6 +173,9 @@ export function AnnouncementsManagement() {
                                         </span>
                                         {announcement.source && <span className="text-xs text-gray-500">· {announcement.source}</span>}
                                     </div>
+                                    {announcement.imageUrl && (
+                                        <img src={getFileUrl(announcement.imageUrl)} alt="" className="mb-3 h-16 w-24 rounded-md object-cover" />
+                                    )}
                                     <CardTitle className="text-lg">{announcement.title}</CardTitle>
                                     <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600">{announcement.summary}</p>
                                 </div>
@@ -199,6 +220,42 @@ export function AnnouncementsManagement() {
                         <div className="space-y-2">
                             <Label htmlFor="announcement-url">Announcement link</Label>
                             <Input id="announcement-url" type="url" maxLength={2048} placeholder="https://…" value={form.url} onChange={(event) => setForm({ ...form, url: event.target.value })} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="announcement-image">Card image (optional)</Label>
+                            <p className="text-xs text-gray-500">JPG, PNG, or WebP; maximum 5 MB.</p>
+                            {imagePreviewUrl && (
+                                <img src={imagePreviewUrl} alt="Announcement image preview" className="max-h-56 w-full rounded-lg border object-cover" />
+                            )}
+                            <Input
+                                ref={imageInputRef}
+                                id="announcement-image"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={(event) => {
+                                    const file = event.target.files?.[0] || null;
+                                    if (file && file.size > 5 * 1024 * 1024) {
+                                        toast.error('The image must be 5 MB or smaller');
+                                        event.target.value = '';
+                                        return;
+                                    }
+                                    setImageFile(file);
+                                }}
+                            />
+                            {imagePreviewUrl && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setImageFile(null);
+                                        setForm({ ...form, imageUrl: '' });
+                                        if (imageInputRef.current) imageInputRef.current.value = '';
+                                    }}
+                                >
+                                    Remove image
+                                </Button>
+                            )}
                         </div>
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-2">

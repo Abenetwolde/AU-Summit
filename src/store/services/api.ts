@@ -333,15 +333,12 @@ export interface Announcement {
     summary: string;
     source: string | null;
     url: string;
+    imageUrl: string | null;
     publishedAt: string;
     isPublished: boolean;
     createdAt: string;
     updatedAt: string;
 }
-
-export type AnnouncementPayload = Pick<Announcement, 'title' | 'summary' | 'url' | 'publishedAt' | 'isPublished'> & {
-    source?: string | null;
-};
 
 export interface EmailTemplatesResponse {
     success: boolean;
@@ -2039,7 +2036,7 @@ export const api = createApi({
             transformResponse: (response: { data: Announcement[] }) => response.data,
             providesTags: ['Announcement'],
         }),
-        createAnnouncement: builder.mutation<Announcement, AnnouncementPayload>({
+        createAnnouncement: builder.mutation<Announcement, FormData>({
             query: (body) => ({
                 url: '/announcements',
                 method: 'POST',
@@ -2048,7 +2045,7 @@ export const api = createApi({
             transformResponse: (response: { data: Announcement }) => response.data,
             invalidatesTags: ['Announcement'],
         }),
-        updateAnnouncement: builder.mutation<Announcement, { id: number; data: AnnouncementPayload }>({
+        updateAnnouncement: builder.mutation<Announcement, { id: number; data: FormData }>({
             query: ({ id, data }) => ({
                 url: `/announcements/${id}`,
                 method: 'PUT',
