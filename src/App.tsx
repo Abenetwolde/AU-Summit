@@ -43,6 +43,7 @@ import { ManualBadgePrint } from './pages/dashboard/badges/ManualBadgePrint';
 import { DuplicateApplications } from './pages/dashboard/DuplicateApplications';
 import { AccreditationDelivery } from './pages/dashboard/AccreditationDelivery';
 import ApiManagement from './pages/dashboard/ApiManagement';
+import { AnnouncementsManagement } from './pages/dashboard/AnnouncementsManagement';
 
 function App() {
     useEffect(() => {
@@ -154,6 +155,9 @@ function App() {
                                         <Route path="embassies" element={<EmbassyManagement />} />
                                         <Route path="airline-offices" element={<AirlineOfficeManagement />} />
                                         <Route path="regional-offices" element={<AirlineOfficeManagement />} />
+                                    </Route>
+                                    <Route element={<ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]} />}>
+                                        <Route path="announcements" element={<AnnouncementsManagement />} />
                                     </Route>
 
                                     {/* AU Admin Specific */}

@@ -327,6 +327,22 @@ export interface LandingPageResponse {
     data: LandingPageSettings;
 }
 
+export interface Announcement {
+    id: number;
+    title: string;
+    summary: string;
+    source: string | null;
+    url: string;
+    publishedAt: string;
+    isPublished: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export type AnnouncementPayload = Pick<Announcement, 'title' | 'summary' | 'url' | 'publishedAt' | 'isPublished'> & {
+    source?: string | null;
+};
+
 export interface EmailTemplatesResponse {
     success: boolean;
     message: string;
@@ -1350,7 +1366,7 @@ const baseQueryWithReauth = async (args: any, api: any, extraOptions: any) => {
 export const api = createApi({
     reducerPath: 'api',
     baseQuery: baseQueryWithReauth,
-    tagTypes: ['Role', 'Permission', 'Application', 'Form', 'User', 'Category', 'WorkflowStep', 'Invitation', 'Badge', 'EquipCatalog', 'Integration', 'APIProvider', 'Embassy', 'Country', 'Organization', 'EmailTemplate', 'LandingPage', 'Workflow', 'Notification', 'AirlineOffice', 'AccreditationStatus', 'Entries', 'SuperAdmin', 'ApplicationMember', 'ApplicationWebhook'],
+    tagTypes: ['Role', 'Permission', 'Application', 'Form', 'User', 'Category', 'WorkflowStep', 'Invitation', 'Badge', 'EquipCatalog', 'Integration', 'APIProvider', 'Embassy', 'Country', 'Organization', 'EmailTemplate', 'LandingPage', 'Workflow', 'Notification', 'AirlineOffice', 'AccreditationStatus', 'Entries', 'SuperAdmin', 'ApplicationMember', 'ApplicationWebhook', 'Announcement'],
     endpoints: (builder) => ({
         getRegistrationStats: builder.query<RegistrationStats, void>({
             query: () => '/analytics/stats',
@@ -2018,6 +2034,36 @@ export const api = createApi({
             }),
             invalidatesTags: ['LandingPage'],
         }),
+        getAnnouncementsForManagement: builder.query<Announcement[], void>({
+            query: () => '/announcements/manage',
+            transformResponse: (response: { data: Announcement[] }) => response.data,
+            providesTags: ['Announcement'],
+        }),
+        createAnnouncement: builder.mutation<Announcement, AnnouncementPayload>({
+            query: (body) => ({
+                url: '/announcements',
+                method: 'POST',
+                body,
+            }),
+            transformResponse: (response: { data: Announcement }) => response.data,
+            invalidatesTags: ['Announcement'],
+        }),
+        updateAnnouncement: builder.mutation<Announcement, { id: number; data: AnnouncementPayload }>({
+            query: ({ id, data }) => ({
+                url: `/announcements/${id}`,
+                method: 'PUT',
+                body: data,
+            }),
+            transformResponse: (response: { data: Announcement }) => response.data,
+            invalidatesTags: ['Announcement'],
+        }),
+        deleteAnnouncement: builder.mutation<void, number>({
+            query: (id) => ({
+                url: `/announcements/${id}`,
+                method: 'DELETE',
+            }),
+            invalidatesTags: ['Announcement'],
+        }),
 
         // Workflow Steps
         getWorkflowSteps: builder.query<WorkflowStep[], void>({
@@ -2619,6 +2665,10 @@ export const {
     useGetLandingPageSettingsQuery,
     useCreateLandingPageSettingsMutation,
     useDeleteLandingPageSettingsMutation,
+    useGetAnnouncementsForManagementQuery,
+    useCreateAnnouncementMutation,
+    useUpdateAnnouncementMutation,
+    useDeleteAnnouncementMutation,
     useUpdateEquipmentStatusMutation,
     useAddEquipmentMutation,
     useUpdateEquipmentMutation,
