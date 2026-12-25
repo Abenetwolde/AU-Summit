@@ -21,11 +21,12 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Loader2, Plus, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
 
-type MappingKey = 'fullName' | 'organization' | 'title' | 'accreditationTier' | 'nationality' | 'passportOrPressId' | 'photoUrl';
+type MappingKey = 'fullName' | 'email' | 'organization' | 'title' | 'accreditationTier' | 'nationality' | 'passportOrPressId' | 'photoUrl';
 type PersonMapping = { lead: string[]; member: string[] };
 
 const mappingFields: Array<{ key: MappingKey; label: string }> = [
     { key: 'fullName', label: 'Full name' },
+    { key: 'email', label: 'Email' },
     { key: 'organization', label: 'Organization' },
     { key: 'title', label: 'Title' },
     { key: 'accreditationTier', label: 'Accreditation / badge tier' },
@@ -36,6 +37,7 @@ const mappingFields: Array<{ key: MappingKey; label: string }> = [
 
 const defaultMapping: Record<MappingKey, PersonMapping> = {
     fullName: { lead: ['application.user.fullName'], member: ['person.fullName'] },
+    email: { lead: ['application.user.email'], member: ['person.email'] },
     organization: { lead: [], member: [] },
     title: { lead: [], member: ['person.role'] },
     accreditationTier: { lead: [], member: [] },
